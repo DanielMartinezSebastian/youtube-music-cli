@@ -343,6 +343,19 @@ Config is stored in `~/.youtube-music-cli/config.json`:
   - `<downloadDirectory>/<artist>/<album>/<title>.mp3` (or `.m4a`)
 - MP3/M4A files are tagged with metadata (`title`, `artist`, `album`) and include cover art when available.
 
+**CLI Mode:** download a track directly without opening the TUI:
+
+```bash
+# Download by video ID or full YouTube/YouTube Music URL
+youtube-music-cli download dQw4w9WgXcQ
+youtube-music-cli download https://youtu.be/dQw4w9WgXcQ
+
+# Override the destination directory and/or format for this download
+youtube-music-cli download https://youtu.be/dQw4w9WgXcQ --output ~/Music --format m4a
+```
+
+This uses the same download pipeline as `Shift+D` (requires `ffmpeg` in `PATH`) and falls back to the configured `downloadDirectory`/`downloadFormat` when `--output`/`--format` are omitted.
+
 ## Troubleshooting
 
 ### mpv not found

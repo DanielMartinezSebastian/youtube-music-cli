@@ -7,6 +7,7 @@ import {getPluginInstallerService} from './services/plugin/plugin-installer.serv
 import {getPluginUpdaterService} from './services/plugin/plugin-updater.service.ts';
 import {getPluginRegistryService} from './services/plugin/plugin-registry.service.ts';
 import {getImportService} from './services/import/import.service.ts';
+import {getDownloadService} from './services/download/download.service.ts';
 import {getWebServerManager} from './services/web/web-server-manager.ts';
 import {getWebStreamingService} from './services/web/web-streaming.service.ts';
 import {getVersionCheckService} from './services/version-check/version-check.service.ts';
@@ -43,6 +44,10 @@ const cli = meow(
 	  $ youtube-music-cli skip
 	  $ youtube-music-cli back
 
+	📥 Download Commands
+	  $ youtube-music-cli download <track-id|youtube-url>
+	  $ youtube-music-cli download <track-id|youtube-url> --output <dir> --format mp3
+
 	🔌 Plugin Commands
 	  $ youtube-music-cli plugins list
 	  $ youtube-music-cli plugins install <name|url>
@@ -56,6 +61,8 @@ const cli = meow(
 	  $ youtube-music-cli import youtube <url-or-id>
 
 	⚙️  Options
+	  --output             Download destination directory (download command)
+	  --format             Download audio format: mp3 or m4a (download command)
 	  --theme, -t          Theme to use (dark, light, midnight, matrix, etc.)
 	  --volume, -v         Initial volume (0-100)
 	  --shuffle, -s        Enable shuffle mode
@@ -81,6 +88,7 @@ const cli = meow(
 	  $ youtube-music-cli play dQw4w9WgXcQ
 	  $ youtube-music-cli search "Rick Astley"
 	  $ youtube-music-cli play dQw4w9WgXcQ --headless
+	  $ youtube-music-cli download https://youtu.be/dQw4w9WgXcQ
 	  $ youtube-music-cli plugins install adblock
 	  $ youtube-music-cli import spotify "https://open.spotify.com/playlist/..."
 	  $ youtube-music-cli --web --web-port 3000
@@ -134,6 +142,12 @@ const cli = meow(
 				type: 'string',
 			},
 			name: {
+				type: 'string',
+			},
+			output: {
+				type: 'string',
+			},
+			format: {
 				type: 'string',
 			},
 			help: {
@@ -456,6 +470,59 @@ if (command === 'plugins') {
 			} catch (error) {
 				console.error(
 					`✗ Playback failed: ${error instanceof Error ? error.message : String(error)}`,
+				);
+				process.exit(1);
+			}
+		})();
+	} else if (command === 'download' && args[0]) {
+		// Handle direct download command
+		void (async () => {
+			const target = args[0]!;
+			const musicService = getMusicService();
+			const downloadService = getDownloadService();
+			const rawFormat = cli.flags.format;
+			const format = rawFormat === 'm4a' ? 'm4a' : 'mp3';
+
+			try {
+				const track = await musicService.getTrack(target);
+				if (!track) {
+					console.error(`Invalid track id or YouTube URL: ${target}`);
+					process.exit(1);
+					return;
+				}
+
+				const artists =
+					track.artists.length > 0
+						? track.artists.map(artist => artist.name).join(', ')
+						: 'Unknown Artist';
+				console.log(`Downloading: ${track.title} — ${artists}`);
+
+				const result = await downloadService.downloadTracks([track], {
+					directory: cli.flags.output,
+					format,
+				});
+
+				if (result.downloaded > 0) {
+					console.log(`✓ Downloaded ${result.downloaded} track(s).`);
+				}
+
+				if (result.skipped > 0) {
+					console.log(`- Skipped ${result.skipped} track(s) (already exist).`);
+				}
+
+				if (result.failed > 0) {
+					console.error(`✗ Failed ${result.failed} track(s):`);
+					for (const error of result.errors) {
+						console.error(`  - ${error}`);
+					}
+					process.exit(1);
+					return;
+				}
+
+				process.exit(0);
+			} catch (error) {
+				console.error(
+					`✗ Download failed: ${error instanceof Error ? error.message : String(error)}`,
 				);
 				process.exit(1);
 			}
