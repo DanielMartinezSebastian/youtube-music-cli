@@ -89,14 +89,19 @@ class DownloadService {
 		};
 	}
 
-	async downloadTracks(tracks: Track[]): Promise<DownloadResult> {
+	async downloadTracks(
+		tracks: Track[],
+		overrides?: {directory?: string; format?: DownloadFormat},
+	): Promise<DownloadResult> {
 		if (this.activeDownload) {
 			throw new Error(
 				'A download is already in progress. Please wait for it to finish.',
 			);
 		}
 
-		const {directory, format} = this.getConfig();
+		const config = this.getConfig();
+		const directory = overrides?.directory || config.directory;
+		const format = overrides?.format || config.format;
 		if (!directory) {
 			throw new Error('No download directory configured.');
 		}

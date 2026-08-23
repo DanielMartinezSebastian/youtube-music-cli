@@ -385,11 +385,37 @@ class MusicService {
 			return null;
 		}
 
-		return {
-			videoId: normalizedVideoId,
-			title: 'Unknown Track',
-			artists: [],
-		};
+		try {
+			const yt = await getClient();
+			const info = await yt.getBasicInfo(normalizedVideoId);
+			const {basic_info: basicInfo} = info;
+			return {
+				videoId: normalizedVideoId,
+				title: basicInfo.title || 'Unknown Track',
+				artists: [
+					{
+						artistId: basicInfo.channel?.id ?? '',
+						name:
+							basicInfo.channel?.name || basicInfo.author || 'Unknown Artist',
+					},
+				],
+				duration: basicInfo.duration,
+			};
+		} catch (error) {
+			logger.warn(
+				'MusicService',
+				'getBasicInfo failed, using placeholder track',
+				{
+					videoId: normalizedVideoId,
+					error: error instanceof Error ? error.message : String(error),
+				},
+			);
+			return {
+				videoId: normalizedVideoId,
+				title: 'Unknown Track',
+				artists: [],
+			};
+		}
 	}
 
 	async getAlbum(albumId: string): Promise<Album> {
